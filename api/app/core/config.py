@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     nlp_url: str = "http://localhost:8001"
     similarity_threshold: float = 0.75
     allowed_email_domains: str = "astu.edu.et"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "no-reply@beforecode.local"
+    smtp_starttls: bool = True
+    cookie_secure: bool = True
     rate_limit_enabled: bool = True
     max_body_bytes: int = 2 * 1024 * 1024  # 2 MB
 
