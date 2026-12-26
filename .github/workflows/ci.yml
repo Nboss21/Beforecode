@@ -1,0 +1,92 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "chore/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:ci@localhost:5432/postgres
+      MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:ci@localhost:5432/postgres
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-32bytes
+      RATE_LIMIT_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r api/requirements.txt pip-audit
+      - run: ruff check api/app api/tests
+      - run: cd api && pytest --cov=app --cov-report=term-missing
+      - run: pip-audit -r api/requirements.txt
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: check_web
+        run: |
+          if [ -f web/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.check_web.outputs.exists == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: steps.check_web.outputs.exists == 'true'
+        run: cd web && npm ci && npm run lint && npm run typecheck && npm test
+      - if: steps.check_web.outputs.exists == 'true'
+        run: cd web && npm audit --audit-level=high
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  commit-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check Conventional Commits format
+        run: |
+          PATTERN='^(feat|fix|chore|docs|test|refactor|ci|style|perf|build)(\([a-z0-9_-]+\))?: .{3,}$'
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            RANGE="${{ github.sha }}~1..${{ github.sha }}"
+          fi
+          git log --format="%H %s" "$RANGE" | while read -r sha msg; do
+            if ! echo "$msg" | grep -qE "$PATTERN"; then
+              echo "ERROR: Commit $sha has invalid message: '$msg'"
+              echo "Expected: <type>(<scope>): <short description> (e.g. feat(projects): add search filter)"
+              exit 1
+            fi
+          done
