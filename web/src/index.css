@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@theme { --color-primary:#1D4ED8; --color-primary-hover:#1E40AF; --color-text:#111827; --color-muted:#4B5563; --color-border:#9CA3AF; --color-background:#F9FAFB; --color-surface:#FFFFFF; --color-success:#166534; --color-success-bg:#DCFCE7; --color-warning:#92400E; --color-warning-bg:#FEF3C7; --color-danger:#B91C1C; --color-danger-bg:#FEE2E2; }
+body { font-family: system-ui, sans-serif; line-height: 1.5; background: var(--color-background); color: var(--color-text); }
+progress:not(:indeterminate) { appearance: none; border: 0; height: 8px; border-radius: 4px; overflow: hidden; background: #E5E7EB; }
+progress::-webkit-progress-bar { background: #E5E7EB; }
+progress::-webkit-progress-value { background: var(--color-primary); }
+progress::-moz-progress-bar { background: var(--color-primary); }
+progress:indeterminate { accent-color: var(--color-primary); }
+:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
