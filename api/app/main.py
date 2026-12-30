@@ -8,6 +8,7 @@ from slowapi.errors import RateLimitExceeded
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.core.ratelimit import limiter
+from app.modules.identity.router import router as identity_router
 from app.modules.lifecycle.router import router as lifecycle_router
 from app.modules.projects.router import router as projects_router
 from app.modules.similarity.router import router as similarity_router
@@ -70,6 +71,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+app.include_router(identity_router, prefix="/api/v1")
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(lifecycle_router, prefix="/api/v1")
 app.include_router(similarity_router, prefix="/api/v1")

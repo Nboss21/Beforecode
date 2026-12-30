@@ -7,26 +7,38 @@ from sqlalchemy.orm import Session
 from app.modules.identity.models import Profile, RoleAssignment, Token, User
 
 
-def get_user_by_id(db: Session, user_id: UUID) -> User | None:
-    """Return a user by primary key."""
-    return db.get(User, user_id)
+def get_user_by_id(
+    db: Session, user_id: UUID, *, for_update: bool = False
+) -> User | None:
+    """Return a user by primary key, optionally locking the row."""
+    if not for_update:
+        return db.get(User, user_id)
+    return db.scalars(select(User).where(User.id == user_id).with_for_update()).first()
 
 
-def get_user_by_email(db: Session, email: str) -> User | None:
-    """Find a user by case-insensitive email address."""
+def get_user_by_email(
+    db: Session, email: str, *, for_update: bool = False
+) -> User | None:
+    """Find a user by case-insensitive email address, optionally locking the row."""
     normalized = email.strip().lower()
-    return db.scalars(
-        select(User).where(func.lower(User.email) == normalized).limit(1)
-    ).first()
+    stmt = select(User).where(func.lower(User.email) == normalized).limit(1)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalars(stmt).first()
 
 
-def get_user_with_profile(db: Session, user_id: UUID) -> tuple[User, Profile] | None:
-    """Load a user together with their profile."""
-    row = db.execute(
+def get_user_with_profile(
+    db: Session, user_id: UUID, *, for_update: bool = False
+) -> tuple[User, Profile] | None:
+    """Load a user together with their profile, optionally locking the rows."""
+    stmt = (
         select(User, Profile)
         .join(Profile, Profile.user_id == User.id)
         .where(User.id == user_id)
-    ).first()
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    row = db.execute(stmt).first()
     if row is None:
         return None
     return row[0], row[1]
