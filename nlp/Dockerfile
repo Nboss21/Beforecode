@@ -2,6 +2,8 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    HOME=/models \
+    HF_HOME=/models \
     SENTENCE_TRANSFORMERS_HOME=/models
 
 WORKDIR /app
