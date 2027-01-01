@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -70,3 +71,17 @@ def require_affiliated(user: CurrentUser = Depends(current_user)) -> CurrentUser
     if not user.is_affiliated:
         raise Forbidden("Only affiliated users can perform this action")
     return user
+
+
+def require_roles(*allowed_roles: str) -> Callable[[CurrentUser], CurrentUser]:
+    """Return a dependency requiring at least one exact matching active role."""
+    if not allowed_roles:
+        raise ValueError("At least one role must be specified")
+    allowed = frozenset(allowed_roles)
+
+    def _require_roles(user: CurrentUser = Depends(current_user)) -> CurrentUser:
+        if not any(user.has_role(role) for role in allowed):
+            raise Forbidden("Insufficient role")
+        return user
+
+    return _require_roles
