@@ -83,7 +83,7 @@ jobs:
           else
             RANGE="${{ github.sha }}~1..${{ github.sha }}"
           fi
-          git log --format="%H %s" "$RANGE" | while read -r sha msg; do
+          git log --no-merges --format="%H %s" "$RANGE" | while read -r sha msg; do
             if ! echo "$msg" | grep -qE "$PATTERN"; then
               echo "ERROR: Commit $sha has invalid message: '$msg'"
               echo "Expected: <type>(<scope>): <short description> (e.g. feat(projects): add search filter)"

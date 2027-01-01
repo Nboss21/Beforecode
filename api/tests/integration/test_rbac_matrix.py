@@ -105,7 +105,7 @@ def _revoke_supervisor_role(user_id) -> None:
 
 
 def _route_exists(client, path: str) -> bool:
-    return any(getattr(route, "path", None) == path for route in client.app.routes)
+    return path in client.app.openapi().get("paths", {})
 
 
 def test_unauthenticated_requests_return_401(client, tokens, seeded_users):
