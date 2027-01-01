@@ -34,13 +34,18 @@ ALLOWED_STATE_TRANSITIONS: dict[str, set[str]] = {
 }
 
 
+def is_assigned_supervisor(user: CurrentUser, project: Project) -> bool:
+    """Return True only when user is assigned supervisor and holds active supervisor role."""
+    return project.supervisor_id == user.id and user.has_role("supervisor")
+
+
 def can_view_project(db: Session, user: CurrentUser, project: Project) -> bool:
     """Central visibility check matching SEC-08 and the authorization matrix."""
     if project.visibility == "public_abstract":
         return True
     if project.visibility == "astu_internal" and user.is_affiliated:
         return True
-    if project.supervisor_id == user.id:
+    if is_assigned_supervisor(user, project):
         return True
     return repo.get_active_member(db, project.id, user.id) is not None
 
@@ -67,7 +72,7 @@ def require_member_or_supervisor(
 ) -> Project:
     """Ensure the caller is an active member or the assigned supervisor."""
     project = get_visible_project(db, user, project_id)
-    if project.supervisor_id == user.id:
+    if is_assigned_supervisor(user, project):
         return project
     if repo.get_active_member(db, project.id, user.id) is not None:
         return project
@@ -83,7 +88,7 @@ def compute_allowed_actions(
         return ["edit", "invite", "check_similarity", "lifecycle", "documents"]
     if member is not None:
         return ["lifecycle", "documents"]
-    if project.supervisor_id == user.id:
+    if is_assigned_supervisor(user, project):
         return ["lifecycle", "documents"]
     return []
 
