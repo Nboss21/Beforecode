@@ -1,4 +1,5 @@
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -9,8 +10,17 @@ from app.core.errors import register_exception_handlers
 from app.core.ratelimit import limiter
 from app.modules.lifecycle.router import router as lifecycle_router
 from app.modules.projects.router import router as projects_router
+from app.modules.similarity.router import router as similarity_router
+from app.modules.similarity.service import requeue_unfinished_assessments
 
-app = FastAPI(title="BeforeCode API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    requeue_unfinished_assessments()
+    yield
+
+
+app = FastAPI(title="BeforeCode API", version="0.1.0", lifespan=lifespan)
 app.state.limiter = limiter
 
 register_exception_handlers(app)
@@ -62,3 +72,4 @@ def health() -> dict[str, str]:
 
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(lifecycle_router, prefix="/api/v1")
+app.include_router(similarity_router, prefix="/api/v1")

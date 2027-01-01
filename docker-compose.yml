@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-beforecode}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pg:/var/lib/postgresql
     healthcheck:
@@ -19,17 +19,42 @@ services:
     image: axllent/mailpit
     profiles: ["dev"]
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  nlp:
+    build: ./nlp
+    environment:
+      SENTENCE_TRANSFORMERS_HOME: /models
+    volumes:
+      - models:/models
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 20s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
 
   api:
     build: ./api
     env_file: .env
+    environment:
+      NLP_URL: http://nlp:8001
     depends_on:
       db:
         condition: service_healthy
+      nlp:
+        condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
 
 volumes:
   pg:
