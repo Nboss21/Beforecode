@@ -46,9 +46,10 @@ def visibility_clause(user: CurrentUser):
     )
     clauses = [
         Project.visibility == "public_abstract",
-        Project.supervisor_id == user.id,
         is_active_member,
     ]
+    if user.has_role("supervisor"):
+        clauses.append(Project.supervisor_id == user.id)
     if user.is_affiliated:
         clauses.append(Project.visibility == "astu_internal")
     return or_(*clauses)
@@ -132,18 +133,18 @@ def search_projects(
             )
         )
     if mine:
-        conditions.append(
-            or_(
-                Project.supervisor_id == user.id,
-                exists(
-                    select(1).where(
-                        ProjectMember.project_id == Project.id,
-                        ProjectMember.user_id == user.id,
-                        ProjectMember.left_at.is_(None),
-                    )
-                ),
+        mine_clauses = [
+            exists(
+                select(1).where(
+                    ProjectMember.project_id == Project.id,
+                    ProjectMember.user_id == user.id,
+                    ProjectMember.left_at.is_(None),
+                )
             )
-        )
+        ]
+        if user.has_role("supervisor"):
+            mine_clauses.append(Project.supervisor_id == user.id)
+        conditions.append(or_(*mine_clauses))
 
     where_expr = and_(*conditions)
     total = db.scalar(select(func.count()).select_from(Project).where(where_expr)) or 0

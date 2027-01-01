@@ -20,6 +20,7 @@ from app.modules.projects.models import Project
 from app.modules.projects.repository import get_active_member
 from app.modules.projects.service import (
     get_visible_project,
+    is_assigned_supervisor,
     require_member_or_supervisor,
     require_owner,
 )
@@ -123,7 +124,7 @@ def _phase_allowed_actions(
     actions: list[str] = []
     member = get_active_member(db, project.id, user.id)
     is_owner = member is not None and member.project_role == "owner"
-    is_assigned_sup = project.supervisor_id == user.id
+    is_assigned_sup = is_assigned_supervisor(user, project)
 
     if is_owner and pi.status == "open" and all(r.passed for r in rules):
         actions.append("submit")
@@ -318,7 +319,7 @@ def decide_phase(
         pi, tp = found
         project = get_visible_project(db, user, pi.project_id)
 
-        if project.supervisor_id != user.id:
+        if not is_assigned_supervisor(user, project):
             raise Forbidden("Only the assigned supervisor can decide this phase")
 
         now = utc_now()
