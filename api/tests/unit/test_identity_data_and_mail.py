@@ -101,10 +101,13 @@ def test_email_unconfigured_returns_false_without_connecting(monkeypatch):
 
 
 def test_email_brevo_starttls_flow(monkeypatch):
-    monkeypatch.setattr(identity_email.settings, "smtp_host", "smtp-relay.brevo.com")
+    test_host = "smtp.example.test"
+    test_user = "mock-user"
+    test_value = "mock-auth-value-placeholder"
+    monkeypatch.setattr(identity_email.settings, "smtp_host", test_host)
     monkeypatch.setattr(identity_email.settings, "smtp_port", 587)
-    monkeypatch.setattr(identity_email.settings, "smtp_user", "brevo-user")
-    monkeypatch.setattr(identity_email.settings, "smtp_password", "brevo-secret-pw")
+    monkeypatch.setattr(identity_email.settings, "smtp_user", test_user)
+    monkeypatch.setattr(identity_email.settings, "smtp_password", test_value)
     monkeypatch.setattr(identity_email.settings, "smtp_from", "noreply@beforecode.app")
     monkeypatch.setattr(identity_email.settings, "smtp_starttls", True)
 
@@ -117,13 +120,13 @@ def test_email_brevo_starttls_flow(monkeypatch):
 
     sent = identity_email.send_verification_email(
         "student@astu.edu.et",
-        "https://app.example/verify-email?token=secret-verify-token",
+        "https://app.example/verify-email?token=mock-verify-token-placeholder",
     )
     assert sent is True
-    smtp_cls.assert_called_once_with("smtp-relay.brevo.com", 587, timeout=10)
+    smtp_cls.assert_called_once_with(test_host, 587, timeout=10)
     assert client.ehlo.call_count == 2
     client.starttls.assert_called_once_with()
-    client.login.assert_called_once_with("brevo-user", "brevo-secret-pw")
+    client.login.assert_called_once_with(test_user, test_value)
     client.send_message.assert_called_once()
 
 
@@ -151,16 +154,20 @@ def test_email_mailpit_plain_smtp_flow(monkeypatch):
 
 
 def test_email_failure_returns_false_and_redacts_logs(monkeypatch, caplog):
-    monkeypatch.setattr(identity_email.settings, "smtp_host", "smtp-relay.brevo.com")
+    test_host = "smtp.example.test"
+    test_user = "mock-user"
+    test_value = "mock-auth-value-placeholder"
+    test_token = "mock-verify-token-placeholder"
+    monkeypatch.setattr(identity_email.settings, "smtp_host", test_host)
     monkeypatch.setattr(identity_email.settings, "smtp_port", 587)
-    monkeypatch.setattr(identity_email.settings, "smtp_user", "brevo-user")
-    monkeypatch.setattr(identity_email.settings, "smtp_password", "super-secret-smtp-pass")
+    monkeypatch.setattr(identity_email.settings, "smtp_user", test_user)
+    monkeypatch.setattr(identity_email.settings, "smtp_password", test_value)
     monkeypatch.setattr(identity_email.settings, "smtp_from", "noreply@beforecode.app")
     monkeypatch.setattr(identity_email.settings, "smtp_starttls", True)
 
     def _boom(*args, **kwargs):
         raise smtplib.SMTPAuthenticationError(
-            535, b"bad auth super-secret-smtp-pass for secret-verify-token"
+            535, f"bad auth {test_value} for {test_token}".encode("utf-8")
         )
 
     monkeypatch.setattr(identity_email.smtplib, "SMTP", _boom)
@@ -169,15 +176,15 @@ def test_email_failure_returns_false_and_redacts_logs(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger="beforecode.email"):
         sent = identity_email.send_verification_email(
             "sensitive.student@astu.edu.et",
-            "https://app.example/verify-email?token=secret-verify-token",
+            f"https://app.example/verify-email?token={test_token}",
         )
     assert sent is False
     assert "Email delivery failed via SMTP" in caplog.text
     for sensitive in (
-        "super-secret-smtp-pass",
-        "secret-verify-token",
+        test_value,
+        test_token,
         "sensitive.student@astu.edu.et",
         "https://app.example",
-        "brevo-user",
+        test_user,
     ):
         assert sensitive not in caplog.text
