@@ -102,6 +102,49 @@ def add_role_assignment(
     return assignment
 
 
+def list_role_assignments(
+    db: Session,
+    user_id: UUID,
+    *,
+    include_revoked: bool = False,
+) -> list[RoleAssignment]:
+    """Return role assignment rows for a user, optionally including revoked history."""
+    stmt = select(RoleAssignment).where(RoleAssignment.user_id == user_id)
+    if not include_revoked:
+        stmt = stmt.where(RoleAssignment.revoked_at.is_(None))
+    stmt = stmt.order_by(RoleAssignment.granted_at.asc(), RoleAssignment.id.asc())
+    return list(db.scalars(stmt).all())
+
+
+def get_active_role_assignment(
+    db: Session,
+    user_id: UUID,
+    role: str,
+    *,
+    for_update: bool = False,
+) -> RoleAssignment | None:
+    """Return the active (non-revoked) assignment for a user and role, if present."""
+    stmt = select(RoleAssignment).where(
+        RoleAssignment.user_id == user_id,
+        RoleAssignment.role == role,
+        RoleAssignment.revoked_at.is_(None),
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalars(stmt).first()
+
+
+def revoke_role_assignment(
+    db: Session,
+    assignment: RoleAssignment,
+    revoked_at: datetime,
+) -> RoleAssignment:
+    """Soft-revoke a role assignment by setting revoked_at and flushing without committing."""
+    assignment.revoked_at = revoked_at
+    db.flush()
+    return assignment
+
+
 def create_token(
     db: Session,
     *,
